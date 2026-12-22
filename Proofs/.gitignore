@@ -1,0 +1,28 @@
+# Local Lake dependencies and compiled files
+.lake/
+*.olean
+*.olean.*
+*.ilean
+*.ir
+*.trace
+*.log
+
+# Local editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+
+# Manuscript files, working notes and release archives
+*.tex
+*.pdf
+!/paper/Maximal_Sections_of_lp_Balls.pdf
+*.aux
+*.bbl
+*.blg
+*.synctex.gz
+*.tsv
+*.zip
+*.tar.gz
+*.bak

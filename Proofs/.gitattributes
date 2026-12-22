@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+# Preserve source bytes across platforms, including the original line endings.
+Proofs/*.lean -text -eol
+Proofs/modules.txt -text -eol
+checks/*.lean -text -eol

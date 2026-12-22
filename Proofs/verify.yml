@@ -1,0 +1,62 @@
+name: Verify Lean proofs
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      LEAN_NUM_THREADS: '2'
+      MATHLIB_NO_CACHE_ON_UPDATE: '1'
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install Lean
+        uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1
+        with:
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-github-cache: 'false'
+          use-mathlib-cache: 'false'
+
+      - name: Fetch the Mathlib cache for the imports used here
+        shell: bash
+        run: |
+          mapfile -t modules < <(awk '/^import Mathlib\./ { sub(/\r$/, "", $2); print $2 }' Proofs/*.lean | LC_ALL=C sort -u)
+          test "${#modules[@]}" -gt 0
+          lake exe cache get "${modules[@]}"
+
+      - name: Compile all proof modules
+        run: lake build
+
+      - name: Check declarations, axioms and proof dependencies
+        shell: bash
+        run: |
+          lake env lean -j 2 -DwarningAsError=true checks/Audit.lean > "$RUNNER_TEMP/audit.log" 2>&1 || {
+            tail -n 120 "$RUNNER_TEMP/audit.log"
+            exit 1
+          }
+          grep -E '^(AUDIT |PROOF EDGES |CHECKED ROUTES )' "$RUNNER_TEMP/audit.log"
+          grep -Fxq 'AUDIT COMPLETE' "$RUNNER_TEMP/audit.log"
+
+      - name: Replay the project in the Lean kernel
+        shell: bash
+        run: |
+          lake env lean -j 2 -DwarningAsError=true --run checks/ReplayProject.lean Proofs/modules.txt | tee "$RUNNER_TEMP/replay.log"
+          grep -Fxq 'KERNEL REPLAY COMPLETE' "$RUNNER_TEMP/replay.log"
